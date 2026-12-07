@@ -81,6 +81,8 @@ Click `Download history` in the left menu.
 
 ## For developers
 
+On Linux and macOS:
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -88,5 +90,17 @@ pip install -r requirements.txt
 python -m streamlit run app.py   # run the app
 python -m unittest discover -s tests   # run the tests
 ```
+
+On Windows (Git Bash):
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+pip install -r requirements.txt
+python -m streamlit run app.py   # run the app
+python -m unittest discover -s tests   # run the tests
+```
+
+`bash run.sh` does this for you and uses the virtual environment path for the system you are on.
 
 Python was chosen because `yt-dlp` already solves the hard part of YouTube downloading, and Streamlit gives a quick, well-structured UI.
