@@ -45,7 +45,22 @@ jobs:
 
       - name: Build release binary
         working-directory: rust
-        run: cargo build --release --locked
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -o pipefail
+          cargo build --release --locked 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f rust/build.log ]; then
+            grep -n -E "^error|^  -->|could not compile|failed to run custom build|panicked at|error\[" rust/build.log | tail -60 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Package Windows portable zip
         if: runner.os == 'Windows'
