@@ -926,11 +926,7 @@ impl App {
                 }
                 if theme::secondary_button(ui, "Browse...", button_width, true).clicked() {
                     let current = expand_home(self.output_dir.trim());
-                    let mut dialog = rfd::FileDialog::new();
-                    if current.is_dir() {
-                        dialog = dialog.set_directory(&current);
-                    }
-                    if let Some(folder) = dialog.pick_folder() {
+                    if let Some(folder) = pick_folder(&current) {
                         self.output_dir = folder.to_string_lossy().into_owned();
                         self.form_error = None;
                     }
@@ -1523,6 +1519,66 @@ fn fetch_thumbnail(url: &str) -> Option<Vec<u8>> {
         .read_to_end(&mut bytes)
         .ok()?;
     (!bytes.is_empty()).then_some(bytes)
+}
+
+fn pick_folder(current: &Path) -> Option<PathBuf> {
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    {
+        let mut dialog = rfd::FileDialog::new();
+        if current.is_dir() {
+            dialog = dialog.set_directory(current);
+        }
+        return dialog.pick_folder();
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use std::process::{Command, Stdio};
+
+        let title = "Choose a folder to save downloads";
+        let mut zenity = Command::new("zenity");
+        zenity.args(["--file-selection", "--directory", &format!("--title={title}")]);
+        if current.is_dir() {
+            let mut start = current.to_string_lossy().into_owned();
+            if !start.ends_with('/') {
+                start.push('/');
+            }
+            zenity.arg(format!("--filename={start}"));
+        }
+        zenity.stdin(Stdio::null()).stderr(Stdio::null());
+        if let Ok(output) = zenity.output() {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !chosen.is_empty() {
+                    return Some(PathBuf::from(chosen));
+                }
+            } else if output.status.code() == Some(1) {
+                // The user cancelled the dialog.
+                return None;
+            }
+        }
+
+        let mut kdialog = Command::new("kdialog");
+        kdialog
+            .args(["--getexistingdirectory", &current.to_string_lossy()])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null());
+        if let Ok(output) = kdialog.output() {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !chosen.is_empty() {
+                    return Some(PathBuf::from(chosen));
+                }
+            }
+        }
+        None
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", unix)))]
+    {
+        let _ = current;
+        None
+    }
 }
 
 fn open_folder(path: &Path) {
