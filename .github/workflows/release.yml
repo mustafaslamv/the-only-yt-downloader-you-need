@@ -1,3 +1,4 @@
+# Push a version tag (for example v1.0.0) to build all platforms and publish a GitHub Release.
 name: Release
 
 on:

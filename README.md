@@ -23,7 +23,7 @@ A fast, native desktop app for downloading YouTube videos, playlists, and music.
 
 ## Ways to run the app
 
-- **From a release (easiest for everyone):** download the build for your operating system (Windows, Linux, or macOS), unpack it, and run the app. No Rust toolchain or other developer tools are needed.
+- **From a release (easiest for everyone):** download the build for your operating system (Windows, Linux, or macOS) from the [Releases page](../../releases), unpack it, and run the app. No Rust toolchain or other developer tools are needed.
 - **From source (any platform):** clone the repository, build with Cargo, and run the binary. See [Building from source](#building-from-source).
 - **Windows portable folder:** keep `YouTubeDownloader.exe` next to `yt-dlp.exe`, `ffmpeg.exe`, and `ffprobe.exe` so it works without any first-run engine download.
 
@@ -70,7 +70,9 @@ Managed tools are stored in:
 - macOS: `~/Library/Application Support/YouTubeDownloader/tools`
 - Linux: `$XDG_DATA_HOME/YouTubeDownloader/tools` (or `~/.local/share/YouTubeDownloader/tools`)
 
-## Building from source
+## For developers
+
+### Building from source
 
 Install the Rust toolchain from [rustup.rs](https://rustup.rs/), then build inside `rust/`:
 
@@ -93,7 +95,7 @@ cd rust
 cargo test
 ```
 
-## Project layout
+### Project layout
 
 ```
 rust/
@@ -114,7 +116,7 @@ rust/
     rtl.rs            Arabic shaping and right-to-left display
 ```
 
-## How it works
+### How it works
 
 - **Downloading:** the app spawns `yt-dlp` as a child process, parses its JSON progress output, and streams progress updates into the UI. Stopping a download terminates the process tree.
 - **Post-processing:** `ffmpeg` handles merging video and audio, MP3 conversion, thumbnails, and subtitle embedding.
@@ -122,27 +124,7 @@ rust/
 - **Right-to-left text:** titles are kept in their original logical order on disk. Only when drawing to the screen are Arabic characters reshaped and reordered into visual order.
 - **Site support:** the download and metadata layers are site-agnostic and rely on `yt-dlp`. `sites.rs` recognizes YouTube, Facebook, X (Twitter), Instagram, and generic web URLs, ready for site-specific UI or validation to be added later.
 
-## Publishing a release
-
-The repository includes a GitHub Actions workflow (`.github/workflows/release.yml`) that builds the app on Windows, Linux, and macOS and attaches ready-to-run zip files to a GitHub Release.
-
-To publish a release:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-The workflow creates a release with:
-
-- `YouTubeDownloader-Windows-x64.zip` — portable folder with the app plus `yt-dlp.exe`, `ffmpeg.exe`, and `ffprobe.exe`
-- `YouTubeDownloader-Linux-x64.zip` — Linux binary (install `ffmpeg` and `zenity`; `yt-dlp` is downloaded automatically)
-- `YouTubeDownloader-macOS-arm64.zip` — Apple Silicon binary (install `ffmpeg` with Homebrew; `yt-dlp` is downloaded automatically)
-
-You can also run the **Release** workflow manually from the Actions tab to build all three zips as downloadable artifacts without publishing a release.
-
 ## Notes
 
 - Tools are downloaded from official upstream builds: [yt-dlp releases](https://github.com/yt-dlp/yt-dlp/releases) and the gyan.dev / BtbN FFmpeg builds.
 - If downloads start failing after a YouTube change, update `yt-dlp` to its latest release.
-- Prebuilt binaries and local download folders are intentionally ignored by git and are not part of the repository.
