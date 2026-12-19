@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows-x64
+            artifact: YouTubeDownloader-Windows-x64.zip
+          - os: ubuntu-latest
+            name: Linux-x64
+            artifact: YouTubeDownloader-Linux-x64.zip
+          - os: macos-latest
+            name: macOS-arm64
+            artifact: YouTubeDownloader-macOS-arm64.zip
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux windowing dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxi-dev libxcursor-dev libxrandr-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libgl1-mesa-dev zip
+
+      - name: Build release binary
+        working-directory: rust
+        run: cargo build --release --locked
+
+      - name: Package Windows portable zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $stage = "package/YouTubeDownloader"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "rust/target/release/youtube-downloader.exe" "$stage/YouTubeDownloader.exe"
+          Copy-Item "README.md" "$stage/README.md"
+
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "$stage/yt-dlp.exe"
+
+          $ffmpegZip = "ffmpeg-release-essentials.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $ffmpegZip
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $ffmpegZip))
+          try {
+            foreach ($entry in $archive.Entries) {
+              if ($entry.Name -eq "ffmpeg.exe" -or $entry.Name -eq "ffprobe.exe") {
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $stage $entry.Name), $true)
+              }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          Remove-Item $ffmpegZip -Force
+
+          Compress-Archive -Path "package/YouTubeDownloader" -DestinationPath "${{ matrix.artifact }}" -Force
+
+      - name: Package Unix zip
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p package/YouTubeDownloader
+          cp rust/target/release/youtube-downloader package/YouTubeDownloader/YouTubeDownloader
+          cp README.md package/YouTubeDownloader/README.md
+          chmod +x package/YouTubeDownloader/YouTubeDownloader
+          cd package
+          zip -r "../${{ matrix.artifact }}" YouTubeDownloader
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.artifact }}
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create release with zips
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.zip
+          generate_release_notes: true

@@ -1,8 +1,14 @@
-.venv/
-__pycache__/
-.streamlit/secrets.toml
-downloads/
-*.pyc
-*.pyo
-*.pyd
+# Rust build output
+/rust/target/
+
+# Local binaries and portable bundles (kept locally, not in the repo)
+/dist/
+/YouTubeDownloader-Portable/
+
+# Downloaded media and local history
+/downloads/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
 *.swp
